@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>STUN/TURN服务器性能测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            padding: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2em;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .status {
+            text-align: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .results {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+        }
+
+        .server-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            border: 2px solid #e9ecef;
+            transition: all 0.3s;
+        }
+
+        .server-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .server-card.fastest {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+
+        .server-card.recommended {
+            border-color: #ffc107;
+            background: #fff3cd;
+        }
+
+        .server-card.slow {
+            border-color: #dc3545;
+            background: #f8d7da;
+        }
+
+        .server-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .server-type {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .type-stun {
+            background: #007bff;
+            color: white;
+        }
+
+        .type-turn {
+            background: #28a745;
+            color: white;
+        }
+
+        .server-url {
+            color: #666;
+            font-family: monospace;
+            margin-bottom: 10px;
+            word-break: break-all;
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .metric {
+            background: white;
+            padding: 8px;
+            border-radius: 5px;
+            text-align: center;
+        }
+
+        .metric-label {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .metric-value.good {
+            color: #28a745;
+        }
+
+        .metric-value.fair {
+            color: #ffc107;
+        }
+
+        .metric-value.poor {
+            color: #dc3545;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+        .status-testing {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .status-success {
+            background: #28a745;
+            color: white;
+        }
+
+        .status-failed {
+            background: #dc3545;
+            color: white;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e9ecef;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: #667eea;
+            transition: width 0.3s;
+        }
+
+        .summary {
+            background: #e7f3ff;
+            border-left: 4px solid #2196F3;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+
+        .summary h3 {
+            color: #1976D2;
+            margin-bottom: 10px;
+        }
+
+        .summary p {
+            color: #333;
+            line-height: 1.6;
+        }
+
+        .config-output {
+            background: #2d2d2d;
+            color: #f8f8f2;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+
+            .results {
+                grid-template-columns: 1fr;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌐 STUN/TURN服务器性能测试</h1>
+
+        <div class="status" id="status">
+            点击"开始测试"按钮开始测试服务器性能
+        </div>
+
+        <div class="controls">
+            <button class="btn-primary" onclick="startTest()">🚀 开始测试</button>
+            <button class="btn-secondary" onclick="stopTest()">⏹️ 停止测试</button>
+            <button class="btn-success" onclick="exportResults()">📥 导出结果</button>
+            <button class="btn-secondary" onclick="resetResults()">🔄 重置结果</button>
+        </div>
+
+        <div class="summary" id="summary" style="display: none;">
+            <h3>📊 测试总结</h3>
+            <p id="summaryText"></p>
+        </div>
+
+        <div class="results" id="results"></div>
+
+        <div class="config-output" id="configOutput" style="display: none;"></div>
+    </div>
+
+    <script>
+        const stunServers = [
+            { name: 'Google STUN (美国)', url: 'stun:stun.l.google.com:19302', type: 'stun', location: '美国' },
+            { name: 'Google STUN 1', url: 'stun:stun1.l.google.com:19302', type: 'stun', location: '美国' },
+            { name: 'Google STUN 2', url: 'stun:stun2.l.google.com:19302', type: 'stun', location: '美国' },
+            { name: 'Cloudflare STUN', url: 'stun:stun.cloudflare.com:3478', type: 'stun', location: '全球' },
+            { name: 'Twilio STUN', url: 'stun:global.stun.twilio.com:3478', type: 'stun', location: '美国' },
+            { name: 'Miwifi STUN', url: 'stun:stun.miwifi.com:3478', type: 'stun', location: '中国' },
+            { name: 'QQ STUN', url: 'stun:stun.qq.com:3478', type: 'stun', location: '中国' },
+            { name: 'Bilibili STUN', url: 'stun:stun.chat.bilibili.com:3478', type: 'stun', location: '中国' },
+            { name: '自建TURN', url: 'turn:156.229.164.108:3478', username: 'turnuser', credential: 'turnpassword', type: 'turn', location: '美国' },
+            { name: 'Metered TURN', url: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject', type: 'turn', location: '全球' },
+            { name: 'Twilio TURN', url: 'turn:global.turn.twilio.com:443?transport=udp', username: 'test', credential: 'test', type: 'turn', location: '美国' },
+            { name: 'NumServer TURN', url: 'turn:numb.viagenie.ca', username: 'webrtc@live.com', credential: 'muazkh', type: 'turn', location: '加拿大' }
+        ];
+
+        let testResults = [];
+        let isTesting = false;
+        let currentTestIndex = 0;
+
+        function updateStatus(message, type = 'info') {
+            const statusEl = document.getElementById('status');
+            statusEl.textContent = message;
+            statusEl.style.background = type === 'error' ? '#f8d7da' : 
+                                  type === 'success' ? '#d4edda' : '#f8f9fa';
+            statusEl.style.color = type === 'error' ? '#721c24' : 
+                                type === 'success' ? '#155724' : '#333';
+        }
+
+        function createServerCard(server, index) {
+            const card = document.createElement('div');
+            card.className = 'server-card';
+            card.id = `server-${index}`;
+
+            const typeClass = server.type === 'stun' ? 'type-stun' : 'type-turn';
+            const typeText = server.type === 'stun' ? 'STUN' : 'TURN';
+
+            card.innerHTML = `
+                <div class="server-name">${server.name}</div>
+                <div class="server-type ${typeClass}">${typeText}</div>
+                <div class="server-url">${server.url}</div>
+                <div class="status-indicator status-testing" id="status-${index}">等待测试</div>
+                <div class="metrics">
+                    <div class="metric">
+                        <div class="metric-label">延迟</div>
+                        <div class="metric-value" id="latency-${index}">--</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">成功率</div>
+                        <div class="metric-value" id="success-${index}">--</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">测试次数</div>
+                        <div class="metric-value" id="attempts-${index}">0</div>
+                    </div>
+                    <div class="metric">
+                        <div class="metric-label">成功率</div>
+                        <div class="metric-value" id="rate-${index}">--</div>
+                    </div>
+                </div>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progress-${index}" style="width: 0%"></div>
+                </div>
+            `;
+
+            return card;
+        }
+
+        function updateServerCard(index, result) {
+            const latencyEl = document.getElementById(`latency-${index}`);
+            const successEl = document.getElementById(`success-${index}`);
+            const attemptsEl = document.getElementById(`attempts-${index}`);
+            const rateEl = document.getElementById(`rate-${index}`);
+            const statusEl = document.getElementById(`status-${index}`);
+            const progressEl = document.getElementById(`progress-${index}`);
+            const cardEl = document.getElementById(`server-${index}`);
+
+            if (result.latency !== null) {
+                latencyEl.textContent = `${result.latency}ms`;
+                latencyEl.className = `metric-value ${result.latency < 100 ? 'good' : result.latency < 200 ? 'fair' : 'poor'}`;
+            }
+
+            successEl.textContent = `${result.successCount}/${result.totalAttempts}`;
+            attemptsEl.textContent = result.totalAttempts;
+            
+            const successRate = ((result.successCount / result.totalAttempts) * 100).toFixed(1);
+            rateEl.textContent = `${successRate}%`;
+            rateEl.className = `metric-value ${successRate > 80 ? 'good' : successRate > 50 ? 'fair' : 'poor'}`;
+
+            statusEl.textContent = result.status;
+            statusEl.className = `status-indicator ${result.status === '成功' ? 'status-success' : result.status === '失败' ? 'status-failed' : 'status-testing'}`;
+
+            const progress = (result.totalAttempts / 5) * 100;
+            progressEl.style.width = `${progress}%`;
+
+            if (result.totalAttempts >= 5) {
+                cardEl.classList.remove('fastest', 'recommended', 'slow');
+                if (result.latency < 100 && successRate > 80) {
+                    cardEl.classList.add('fastest');
+                } else if (result.latency < 200 && successRate > 60) {
+                    cardEl.classList.add('recommended');
+                } else if (result.latency > 300 || successRate < 50) {
+                    cardEl.classList.add('slow');
+                }
+            }
+        }
+
+        async function testServer(server, index) {
+            const result = {
+                name: server.name,
+                url: server.url,
+                type: server.type,
+                location: server.location,
+                latencies: [],
+                successCount: 0,
+                totalAttempts: 0,
+                status: '测试中',
+                latency: null
+            };
+
+            updateStatus(`正在测试: ${server.name} (${index + 1}/${stunServers.length})`);
+
+            for (let i = 0; i < 5; i++) {
+                if (!isTesting) break;
+
+                result.totalAttempts++;
+                updateServerCard(index, result);
+
+                try {
+                    const startTime = performance.now();
+                    
+                    const pc = new RTCPeerConnection({
+                        iceServers: [{ 
+                            urls: server.url,
+                            ...(server.username ? { username: server.username } : {}),
+                            ...(server.credential ? { credential: server.credential } : {})
+                        }]
+                    });
+
+                    const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+                    await pc.setLocalDescription(offer);
+
+                    await new Promise((resolve, reject) => {
+                        const timeout = setTimeout(() => {
+                            pc.close();
+                            reject(new Error('Timeout'));
+                        }, 5000);
+
+                        pc.onicecandidate = (event) => {
+                            if (event.candidate) {
+                                clearTimeout(timeout);
+                                const latency = Math.round(performance.now() - startTime);
+                                result.latencies.push(latency);
+                                result.successCount++;
+                                result.status = '成功';
+                                pc.close();
+                                resolve();
+                            }
+                        };
+
+                        pc.oniceconnectionstatechange = () => {
+                            if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+                                clearTimeout(timeout);
+                                pc.close();
+                                reject(new Error('Connection failed'));
+                            }
+                        };
+                    });
+
+                } catch (error) {
+                    console.error(`测试失败: ${server.name}`, error);
+                }
+
+                await new Promise(resolve => setTimeout(resolve, 1000));
+                updateServerCard(index, result);
+            }
+
+            if (result.latencies.length > 0) {
+                result.latency = Math.round(result.latencies.reduce((a, b) => a + b, 0) / result.latencies.length);
+                result.status = result.successCount >= 3 ? '成功' : '失败';
+            } else {
+                result.status = '失败';
+            }
+
+            testResults.push(result);
+            updateServerCard(index, result);
+        }
+
+        async function startTest() {
+            if (isTesting) return;
+
+            isTesting = true;
+            testResults = [];
+            currentTestIndex = 0;
+
+            const resultsEl = document.getElementById('results');
+            resultsEl.innerHTML = '';
+
+            stunServers.forEach((server, index) => {
+                resultsEl.appendChild(createServerCard(server, index));
+            });
+
+            for (let i = 0; i < stunServers.length; i++) {
+                if (!isTesting) break;
+                await testServer(stunServers[i], i);
+            }
+
+            isTesting = false;
+            showSummary();
+            updateStatus('测试完成！', 'success');
+        }
+
+        function stopTest() {
+            isTesting = false;
+            updateStatus('测试已停止', 'error');
+        }
+
+        function resetResults() {
+            testResults = [];
+            document.getElementById('results').innerHTML = '';
+            document.getElementById('summary').style.display = 'none';
+            document.getElementById('configOutput').style.display = 'none';
+            updateStatus('点击"开始测试"按钮开始测试服务器性能');
+        }
+
+        function showSummary() {
+            const summaryEl = document.getElementById('summary');
+            const summaryText = document.getElementById('summaryText');
+            
+            if (testResults.length === 0) {
+                summaryEl.style.display = 'none';
+                return;
+            }
+
+            const successfulResults = testResults.filter(r => r.status === '成功');
+            const fastestServer = successfulResults.sort((a, b) => a.latency - b.latency)[0];
+            const mostReliable = successfulResults.sort((a, b) => 
+                (b.successCount / b.totalAttempts) - (a.successCount / a.totalAttempts)
+            )[0];
+
+            let summary = '';
+            summary += `✅ 成功测试 ${successfulResults.length}/${testResults.length} 个服务器<br>`;
+            
+            if (fastestServer) {
+                summary += `🚀 最快服务器: ${fastestServer.name} (${fastestServer.latency}ms)<br>`;
+            }
+            
+            if (mostReliable) {
+                const reliability = ((mostReliable.successCount / mostReliable.totalAttempts) * 100).toFixed(1);
+                summary += `🛡️ 最可靠服务器: ${mostReliable.name} (${reliability}%成功率)<br>`;
+            }
+
+            const recommendedServers = successfulResults.filter(r => r.latency < 200 && (r.successCount / r.totalAttempts) > 0.6);
+            if (recommendedServers.length > 0) {
+                summary += `⭐ 推荐使用: ${recommendedServers.map(s => s.name).join(', ')}<br>`;
+            }
+
+            summaryText.innerHTML = summary;
+            summaryEl.style.display = 'block';
+
+            showConfigOutput();
+        }
+
+        function showConfigOutput() {
+            const configEl = document.getElementById('configOutput');
+            const successfulResults = testResults.filter(r => r.status === '成功');
+            
+            if (successfulResults.length === 0) {
+                configEl.style.display = 'none';
+                return;
+            }
+
+            const recommendedServers = successfulResults
+                .filter(r => r.latency < 200 && (r.successCount / r.totalAttempts) > 0.6)
+                .sort((a, b) => a.latency - b.latency)
+                .slice(0, 3);
+
+            let config = `// 推荐的WebRTC配置\n`;
+            config += `const iceServers = [\n`;
+            
+            recommendedServers.forEach((server, index) => {
+                const isLast = index === recommendedServers.length - 1;
+                config += `  { urls: '${server.url}'`;
+                if (server.username) config += `, username: '${server.username}'`;
+                if (server.credential) config += `, credential: '${server.credential}'`;
+                config += ` }${isLast ? '' : ','}\n`;
+            });
+
+            config += `];\n\n`;
+            config += `// 性能数据:\n`;
+            recommendedServers.forEach(server => {
+                const reliability = ((server.successCount / server.totalAttempts) * 100).toFixed(1);
+                config += `// ${server.name}: ${server.latency}ms, ${reliability}%成功率\n`;
+            });
+
+            configEl.textContent = config;
+            configEl.style.display = 'block';
+        }
+
+        function exportResults() {
+            if (testResults.length === 0) {
+                alert('没有测试结果可导出');
+                return;
+            }
+
+            let csv = '服务器名称,类型,位置,URL,延迟(ms),成功次数,总测试次数,成功率,状态\n';
+            
+            testResults.forEach(result => {
+                const successRate = ((result.successCount / result.totalAttempts) * 100).toFixed(1);
+                csv += `"${result.name}","${result.type}","${result.location}","${result.url}",`;
+                csv += `${result.latency || 'N/A'},${result.successCount},${result.totalAttempts},${successRate}%,"${result.status}"\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `stun-test-results-${new Date().toISOString().slice(0,10)}.csv`;
+            link.click();
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小说列表</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+      overflow: hidden;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+
+    .header h1 {
+      font-size: 32px;
+      margin-bottom: 10px;
+    }
+
+    .header p {
+      font-size: 16px;
+      opacity: 0.9;
+    }
+
+    .stats {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      margin-top: 20px;
+    }
+
+    .stat-item {
+      background: rgba(255, 255, 255, 0.2);
+      padding: 15px 25px;
+      border-radius: 10px;
+      text-align: center;
+    }
+
+    .stat-item .number {
+      font-size: 24px;
+      font-weight: bold;
+    }
+
+    .stat-item .label {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .filter-bar {
+      padding: 20px;
+      background: #f8f9fa;
+      border-bottom: 1px solid #e9ecef;
+    }
+
+    .filter-bar input {
+      width: 100%;
+      max-width: 400px;
+      padding: 12px 20px;
+      border: 2px solid #e9ecef;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.3s;
+    }
+
+    .filter-bar input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+
+    .novel-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+      padding: 20px;
+    }
+
+    .novel-card {
+      background: white;
+      border: 1px solid #e9ecef;
+      border-radius: 12px;
+      overflow: hidden;
+      transition: transform 0.3s, box-shadow 0.3s;
+      cursor: pointer;
+    }
+
+    .novel-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    }
+
+    .novel-image {
+      width: 100%;
+      height: 200px;
+      object-fit: cover;
+      background: #f8f9fa;
+    }
+
+    .novel-content {
+      padding: 15px;
+    }
+
+    .novel-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 8px;
+      color: #333;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .novel-type {
+      display: inline-block;
+      padding: 4px 12px;
+      background: #667eea;
+      color: white;
+      border-radius: 12px;
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+
+    .novel-time {
+      font-size: 12px;
+      color: #999;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #999;
+    }
+
+    .empty-state i {
+      font-size: 64px;
+      margin-bottom: 20px;
+      opacity: 0.5;
+    }
+
+    .empty-state p {
+      font-size: 18px;
+    }
+
+    @media (max-width: 768px) {
+      .header h1 {
+        font-size: 24px;
+      }
+
+      .stats {
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .novel-grid {
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 15px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>小说列表</h1>
+      <p>精选优质小说资源</p>
+      <div class="stats">
+        <div class="stat-item">
+          <div class="number" id="totalCount">0</div>
+          <div class="label">总数</div>
+        </div>
+        <div class="stat-item">
+          <div class="number" id="typeCount">0</div>
+          <div class="label">分类</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-bar">
+      <input type="text" id="searchInput" placeholder="搜索小说标题...">
+    </div>
+
+    <div class="novel-grid" id="novelGrid"></div>
+  </div>
+
+  <script>
+    let novels = [];
+
+    async function loadNovels() {
+      try {
+        const response = await fetch('/novels.json');
+        novels = await response.json();
+        renderNovels(novels);
+        updateStats();
+      } catch (error) {
+        console.error('加载小说数据失败:', error);
+        showError();
+      }
+    }
+
+    function renderNovels(novelsToRender) {
+      const grid = document.getElementById('novelGrid');
+      
+      if (novelsToRender.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column: 1 / -1;">
+            <i>📚</i>
+            <p>暂无小说数据</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = novelsToRender.map(novel => `
+        <div class="novel-card" onclick="showNovelDetail(${novel.id})">
+          <img class="novel-image" src="${novel.image_url || 'https://via.placeholder.com/280x200?text=No+Image'}" alt="${novel.title}" onerror="this.src='https://via.placeholder.com/280x200?text=No+Image'">
+          <div class="novel-content">
+            <span class="novel-type">${novel.type_name}</span>
+            <h3 class="novel-title">${novel.title}</h3>
+            <div class="novel-time">${novel.time}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateStats() {
+      document.getElementById('totalCount').textContent = novels.length;
+      
+      const types = new Set(novels.map(n => n.type_name));
+      document.getElementById('typeCount').textContent = types.size;
+    }
+
+    function showError() {
+      const grid = document.getElementById('novelGrid');
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column: 1 / -1;">
+          <i>❌</i>
+          <p>加载失败，请稍后重试</p>
+        </div>
+      `;
+    }
+
+    function showNovelDetail(id) {
+      const novel = novels.find(n => n.id === id);
+      if (novel) {
+        alert(`小说详情:\n\n标题: ${novel.title}\n分类: ${novel.type_name}\n时间: ${novel.time}\n作者: ${novel.author || '未知'}`);
+      }
+    }
+
+    document.getElementById('searchInput').addEventListener('input', function(e) {
+      const keyword = e.target.value.toLowerCase();
+      const filteredNovels = novels.filter(novel => 
+        novel.title.toLowerCase().includes(keyword) ||
+        novel.type_name.toLowerCase().includes(keyword)
+      );
+      renderNovels(filteredNovels);
+    });
+
+    loadNovels();
+  </script>
+</body>
+</html>
